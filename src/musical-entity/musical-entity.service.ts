@@ -5,6 +5,7 @@ import type { DeezerArtistDTO, DeezerEntity } from "../deezer/deezer.types.js";
 import type {
   AlbumDetail,
   ArtistDetail,
+  ArtistTopTrack,
   EntitySummary,
   MusicalSearchResult,
   TopRated,
@@ -44,42 +45,59 @@ async function getTopRatedByType(
     .map((result) => result.value);
 }
 
+async function getTopRatedTracks(
+  artistDeezerId: number,
+): Promise<ArtistTopTrack[]> {
+  const entities = await orm.em.find(
+    MusicalEntity,
+    { type: "track", artistDeezerId, averageRating: { $gt: 0 } },
+    {
+      orderBy: { averageRating: "DESC", ratingsCount: "DESC" },
+      limit: 5,
+    },
+  );
+
+  const results = await Promise.allSettled(
+    entities.map(async (entity) => {
+      const track = await deezer.getTrack(entity.deezerId);
+      return {
+        externalId: String(track.id),
+        title: track.title,
+        album: {
+          id: track.album.id,
+          title: track.album.title,
+          cover: track.album.cover_medium,
+        },
+        averageRating: toRating(entity).averageRating,
+      };
+    }),
+  );
+
+  return results
+    .filter((result) => result.status === "fulfilled")
+    .map((result) => result.value);
+}
+
 export async function getArtistDetail(
   externalId: string,
 ): Promise<ArtistDetail> {
-  const [artist, topTracks, albums] = await Promise.all([
+  const [artist, albums, topTracks] = await Promise.all([
     deezer.getArtist(externalId),
-    deezer.getArtistTopTracks(externalId),
     deezer.getArtistAlbums(externalId),
+    getTopRatedTracks(Number(externalId)),
   ]);
 
-  const [trackEntities, albumEntities, artistRating] = await Promise.all([
-    findEntities("track", topTracks),
+  const [albumEntities, artistRating] = await Promise.all([
     findEntities("album", albums),
     findEntityRating("artist", artist.id),
   ]);
-
-  const topRatedTracks = topTracks
-    .map((track) => ({
-      externalId: String(track.id),
-      title: track.title,
-      album: {
-        id: track.album.id,
-        title: track.album.title,
-        cover: track.album.cover_medium,
-      },
-      averageRating: toRating(trackEntities.get(track.id)).averageRating,
-    }))
-    .filter((track) => track.averageRating !== null)
-    .sort((a, b) => b.averageRating! - a.averageRating!)
-    .slice(0, 5);
 
   return {
     externalId: String(artist.id),
     name: artist.name,
     cover: artist.picture_big,
     ...artistRating,
-    topTracks: topRatedTracks,
+    topTracks,
     albums: albums.map((album) => ({
       externalId: String(album.id),
       title: album.title,

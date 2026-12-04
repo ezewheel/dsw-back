@@ -1,4 +1,4 @@
-import { OptionalProps } from "@mikro-orm/core";
+import { BigIntType, OptionalProps } from "@mikro-orm/core";
 import { Entity, PrimaryKey, Property, Unique } from "@mikro-orm/decorators/legacy";
 
 export const MUSICAL_ENTITY_TYPES = ["track", "album", "artist"] as const;
@@ -8,7 +8,7 @@ export type MusicalEntityType = (typeof MUSICAL_ENTITY_TYPES)[number];
 @Entity()
 @Unique({ properties: ["type", "deezerId"] })
 export class MusicalEntity {
-  [OptionalProps]?: "ratingsCount" | "averageRating";
+  [OptionalProps]?: "artistDeezerId" | "ratingsCount" | "averageRating";
 
   @PrimaryKey()
   id!: number;
@@ -18,6 +18,9 @@ export class MusicalEntity {
 
   @Property({ nullable: false })
   type!: MusicalEntityType;
+
+  @Property({ nullable: true, type: new BigIntType("number") })
+  artistDeezerId: number | null = null;
 
   @Property({ nullable: false, type: "integer" })
   ratingsCount: number = 0;
