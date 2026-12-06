@@ -8,6 +8,9 @@ export const orm = await MikroORM.init({
   driver: MySqlDriver,
   entities: ["./dist/**/*.entity.js"],
   clientUrl: config.dbUrl,
+  driverOptions: {
+    ssl: config.dbSsl ? { rejectUnauthorized: true } : undefined,
+  },
   highlighter: new SqlHighlighter(),
   debug: !config.isProduction,
   metadataProvider: ReflectMetadataProvider,
