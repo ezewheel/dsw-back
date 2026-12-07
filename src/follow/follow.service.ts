@@ -73,6 +73,23 @@ export async function unfollowUser(input: FollowInput): Promise<void> {
   await refreshFollowStats(follow.followed);
 }
 
+export async function deleteAllFollows(user: User): Promise<void> {
+  const follows = await orm.em.find(
+    Follow,
+    { $or: [{ follower: user }, { followed: user }] },
+    { populate: ["follower", "followed"] },
+  );
+  const affectedUsers = new Set(
+    follows.flatMap(({ follower, followed }) => [follower, followed]),
+  );
+
+  await orm.em.remove(follows).flush();
+
+  for (const affectedUser of affectedUsers) {
+    await refreshFollowStats(affectedUser);
+  }
+}
+
 async function findFollowPage(
   where: { follower: User } | { followed: User },
   listed: "follower" | "followed",

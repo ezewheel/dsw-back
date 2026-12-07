@@ -8,6 +8,7 @@ import {
   deleteReviews,
   getUserInteractions,
 } from "../interaction/interaction.service.js";
+import { deleteAllFollows } from "../follow/follow.service.js";
 import type {
   Page,
   ReviewWithEntity,
@@ -87,6 +88,7 @@ export async function banUser(input: {
     { populate: ["musicalEntity"] },
   );
   await deleteReviews(reviews, input.moderator);
+  await deleteAllFollows(user);
 }
 
 export function getProfile(user: User): UserProfile {
@@ -132,6 +134,7 @@ export async function deleteAccount(
   }
 
   await deleteAllInteractions(user);
+  await deleteAllFollows(user);
   await orm.em.remove(user).flush();
 }
 
