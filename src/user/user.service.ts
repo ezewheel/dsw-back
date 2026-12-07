@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import { orm } from "../shared/db/orm.js";
 import { HttpError } from "../shared/errors.js";
 import { hashPassword } from "../auth/auth.service.js";
+import { deleteAllFavorites } from "../favorite/favorite.service.js";
 import { Interaction } from "../interaction/interaction.entity.js";
 import {
   deleteAllInteractions,
@@ -49,6 +50,7 @@ export async function getUser(id: string): Promise<UserDetail> {
     ...toUserSummary(user),
     role: user.role,
     interactionsCount: user.interactionsCount,
+    favoritesCount: user.favoritesCount,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -130,6 +132,7 @@ export async function deleteAccount(
   }
 
   await deleteAllInteractions(user);
+  await deleteAllFavorites(user);
   await orm.em.remove(user).flush();
 }
 
@@ -162,6 +165,7 @@ function toUserProfile(user: User): UserProfile {
     ...toUserSummary(user),
     email: user.email,
     interactionsCount: user.interactionsCount,
+    favoritesCount: user.favoritesCount,
     createdAt: user.createdAt.toISOString(),
   };
 }

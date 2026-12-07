@@ -9,6 +9,7 @@ import authRouter from "./auth/auth.routes.js";
 import musicalEntityRouter from "./musical-entity/musical-entity.routes.js";
 import interactionRouter from "./interaction/interaction.routes.js";
 import userRouter from "./user/user.routes.js";
+import favoriteRouter from "./favorite/favorite.routes.js";
 
 const app = express();
 
@@ -23,6 +24,7 @@ app.use("/auth", authRouter);
 app.use("/musical-entity", musicalEntityRouter);
 app.use("/interaction", interactionRouter);
 app.use("/user", userRouter);
+app.use("/favorite", favoriteRouter);
 
 app.use(errorHandler);
 
