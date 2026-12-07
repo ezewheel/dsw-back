@@ -49,6 +49,8 @@ export async function getUser(id: string): Promise<UserDetail> {
     ...toUserSummary(user),
     role: user.role,
     interactionsCount: user.interactionsCount,
+    followersCount: user.followers,
+    followingCount: user.following,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -162,6 +164,8 @@ function toUserProfile(user: User): UserProfile {
     ...toUserSummary(user),
     email: user.email,
     interactionsCount: user.interactionsCount,
+    followersCount: user.followers,
+    followingCount: user.following,
     createdAt: user.createdAt.toISOString(),
   };
 }
