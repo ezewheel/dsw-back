@@ -6,6 +6,8 @@ import {
 } from "../musical-entity/musical-entity.entity.js";
 import { Interaction } from "./interaction.entity.js";
 import { User } from "../user/user.entity.js";
+import { Follow } from "../follow/follow.entity.js";
+import { Favorite } from "../favorite/favorite.entity.js";
 import * as deezer from "../deezer/deezer.client.js";
 import {
   findOrCreateEntity,
@@ -237,6 +239,29 @@ export function getUserInteractions(
   input: PageInput & { userId: number },
 ): Promise<Page<ReviewWithEntity>> {
   return findReviewsWithEntity({ user: input.userId }, input);
+}
+
+export async function getFeed(
+  input: PageInput & { user: User },
+): Promise<Page<ReviewWithEntity>> {
+  const { user } = input;
+  const follows = await orm.em.find(Follow, { follower: user });
+  const favorites = await orm.em.find(Favorite, { user });
+
+  return findReviewsWithEntity(
+    {
+      user: { $ne: user },
+      $or: [
+        { user: { $in: follows.map(({ followed }) => followed) } },
+        {
+          musicalEntity: {
+            $in: favorites.map(({ musicalEntity }) => musicalEntity),
+          },
+        },
+      ],
+    },
+    input,
+  );
 }
 
 async function findReviewsWithEntity(

@@ -3,6 +3,7 @@ import {
   getEntityReviews as getEntityReviewsService,
   saveReview as saveReviewService,
   getLatestReviews as getLatestReviewsService,
+  getFeed as getFeedService,
   getLatestReviewedSongs as getLatestReviewedSongsService,
   getOwnReview as getOwnReviewService,
   deleteReview as deleteReviewService,
@@ -25,6 +26,11 @@ export async function getEntityReviews(req: Request, res: Response) {
 export async function getLatestReviews(req: Request, res: Response) {
   const { page, pageSize } = req.query as unknown as ReviewsPageQueryDTO;
   res.json(await getLatestReviewsService({ page, pageSize }));
+}
+
+export async function getFeed(req: Request, res: Response) {
+  const { page, pageSize } = req.query as unknown as ReviewsPageQueryDTO;
+  res.json(await getFeedService({ user: req.user!, page, pageSize }));
 }
 
 export async function saveReview(req: Request, res: Response) {
