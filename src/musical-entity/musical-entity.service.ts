@@ -175,7 +175,35 @@ export async function search(input: {
   };
 }
 
-export function toEntitySummary(
+export async function findOrCreateEntity(
+  type: MusicalEntityType,
+  deezerId: string,
+): Promise<MusicalEntity> {
+  const entity = await orm.em.findOne(MusicalEntity, {
+    type,
+    deezerId: Number(deezerId),
+  });
+
+  if (entity) return entity;
+
+  const deezerItem = await deezer.getEntity(type, deezerId);
+  return orm.em.create(MusicalEntity, {
+    type,
+    deezerId: Number(deezerId),
+    artistDeezerId: deezerItem.type === "artist" ? null : deezerItem.artist.id,
+  });
+}
+
+export function getEntitySummary(
+  entity: MusicalEntity,
+): Promise<EntitySummary> {
+  return deezer.getEntity(entity.type, entity.deezerId).then(
+    (item) => toEntitySummary(item, entity),
+    () => toUnavailableEntitySummary(entity),
+  );
+}
+
+function toEntitySummary(
   item: DeezerEntity,
   entity: MusicalEntity | undefined,
 ): EntitySummary {
@@ -187,7 +215,7 @@ export function toEntitySummary(
   };
 }
 
-export function toUnavailableEntitySummary(
+function toUnavailableEntitySummary(
   entity: MusicalEntity,
 ): EntitySummary {
   return {
