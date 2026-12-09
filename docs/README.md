@@ -10,3 +10,4 @@ Plataforma para puntuar y reseñar canciones, álbumes y artistas. La propuesta,
 ## Contenido
 
 - [Instalación en local](instalacion.md)
+- [Tests](tests.md)
