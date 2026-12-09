@@ -12,11 +12,23 @@
 - [frontend app](https://github.com/ezewheel/dsw-front)
 - [backend app](https://github.com/ezewheel/dsw-back)
 
+### Pull requests
+
+- [frontend app](https://github.com/ezewheel/dsw-front/pulls?q=is%3Apr)
+- [backend app](https://github.com/ezewheel/dsw-back/pulls?q=is%3Apr)
+
+## Tecnologías
+
+- **Backend:** Node.js, TypeScript, Express, MikroORM, MySQL, JWT, bcrypt y class-validator.
+- **Frontend:** React, TypeScript, Vite, React Router, axios y CSS.
+- **Datos musicales:** API pública de Deezer.
+- **Deploy:** Azure (Static Web Apps, App Service y Azure Database for MySQL).
+
 ## Tema
 
 ### Descripción
 
-El sistema consiste en una plataforma para opinar sobre música. Le dará al usuario la posibilidad de buscar artistas, álbumes y canciones y puntuar y reseñar las mismas. Funcionará como una red social donde los usuarios podrán consultar las puntuaciones y reseñas propias y de otros usuarios, asi como seguir a otros usuarios para ser estar al tanto de las puntuaciones y reseñas que estos dejaron.
+El sistema consiste en una plataforma para opinar sobre música. Le dará al usuario la posibilidad de buscar artistas, álbumes y canciones y puntuar y reseñar las mismas. Funcionará como una red social donde los usuarios podrán consultar las puntuaciones y reseñas propias y de otros usuarios, así como seguir a otros usuarios y marcar entidades musicales como favoritas para estar al tanto de sus puntuaciones y reseñas.
 
 ### Modelo
 
@@ -32,7 +44,7 @@ El sistema consiste en una plataforma para opinar sobre música. Le dará al usu
 | :---------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | CRUD simple             | 1. CRUD Usuario<br>2. CRUD EntidadMusical\*                                                                                                                                                                                                                                                                                                               |
 | CRUD dependiente        | 1. CRUD Interacción {depende de} CRUD EntidadMusical y CRUD Usuario                                                                                                                                                                                                                                                                                       |
-| Listado<br>+<br>detalle | 1. Listado de álbumes filtrado por artista, muestra imagen, nombre, cantidad de canciones y puntuación => detalle muestra listado de canciones, información del álbum, las reviews de los usuarios.<br>2. Listado de canciones filtrado por álbum muestra título, duración y puntuación => detalle muestra las reseñas de los usuarios de la canción.<br> |
+| Listado<br>+<br>detalle | 1. Listado de álbumes filtrado por artista, muestra imagen, nombre, año y puntuación => detalle muestra listado de canciones, información del álbum, las reviews de los usuarios.<br>2. Listado de canciones filtrado por álbum muestra título, duración y puntuación => detalle muestra las reseñas de los usuarios de la canción.<br> |
 | CUU/Epic                | 1. Puntuar y reseñar una entidad musical                                                                                                                                                                                                                                                                                                                  |
 
 \*Una entidad musical es un artista, álbum o canción
@@ -50,6 +62,6 @@ El sistema consiste en una plataforma para opinar sobre música. Le dará al usu
 
 | Req      | Detalle |
 | :------- | :------ |
-| Listados | 1.      |
-| CUU/Epic | 1.      |
-| Otros    | 1.      |
+| Listados | 1. Búsqueda de usuarios por nickname => detalle muestra el perfil público con sus reseñas<br>2. Rankings de artistas, álbumes y canciones mejor puntuados y últimas reseñas en la página de inicio<br>3. Canciones mejor valoradas de cada artista, calculadas a partir de las reseñas |
+| CUU/Epic | 1. Moderar: un moderador borra reseñas ajenas y suspende usuarios<br>2. Eliminar la propia cuenta |
+| Otros    | 1. Aviso de sesión vencida<br>2. Deploy en Azure |
