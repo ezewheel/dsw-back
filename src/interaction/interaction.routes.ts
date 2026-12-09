@@ -10,6 +10,7 @@ import {
   getEntityReviews,
   saveReview,
   getLatestReviews,
+  getFeed,
   getLatestReviewedSongs,
   getOwnReview,
   deleteReview,
@@ -27,6 +28,12 @@ router.get(
   "/reviews/latest",
   validateDTO(ReviewsPageQueryDTO, "query"),
   getLatestReviews,
+);
+router.get(
+  "/feed",
+  requireAuth,
+  validateDTO(ReviewsPageQueryDTO, "query"),
+  getFeed,
 );
 router.delete(
   "/reviews/:reviewId",

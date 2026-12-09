@@ -8,12 +8,18 @@ export type UserSummary = {
 export type UserDetail = UserSummary & {
   role: UserRole;
   interactionsCount: number;
+  followersCount: number;
+  followingCount: number;
+  favoritesCount: number;
   createdAt: string;
 };
 
 export type UserProfile = UserSummary & {
   email: string;
   interactionsCount: number;
+  followersCount: number;
+  followingCount: number;
+  favoritesCount: number;
   createdAt: string;
 };
 

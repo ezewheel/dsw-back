@@ -2,12 +2,14 @@ import bcrypt from "bcrypt";
 import { orm } from "../shared/db/orm.js";
 import { HttpError } from "../shared/errors.js";
 import { hashPassword } from "../auth/auth.service.js";
+import { deleteAllFavorites } from "../favorite/favorite.service.js";
 import { Interaction } from "../interaction/interaction.entity.js";
 import {
   deleteAllInteractions,
   deleteReviews,
   getUserInteractions,
 } from "../interaction/interaction.service.js";
+import { deleteAllFollows } from "../follow/follow.service.js";
 import type {
   Page,
   ReviewWithEntity,
@@ -49,6 +51,9 @@ export async function getUser(id: string): Promise<UserDetail> {
     ...toUserSummary(user),
     role: user.role,
     interactionsCount: user.interactionsCount,
+    followersCount: user.followers,
+    followingCount: user.following,
+    favoritesCount: user.favoritesCount,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -85,6 +90,7 @@ export async function banUser(input: {
     { populate: ["musicalEntity"] },
   );
   await deleteReviews(reviews, input.moderator);
+  await deleteAllFollows(user);
 }
 
 export function getProfile(user: User): UserProfile {
@@ -130,6 +136,8 @@ export async function deleteAccount(
   }
 
   await deleteAllInteractions(user);
+  await deleteAllFollows(user);
+  await deleteAllFavorites(user);
   await orm.em.remove(user).flush();
 }
 
@@ -162,6 +170,9 @@ function toUserProfile(user: User): UserProfile {
     ...toUserSummary(user),
     email: user.email,
     interactionsCount: user.interactionsCount,
+    followersCount: user.followers,
+    followingCount: user.following,
+    favoritesCount: user.favoritesCount,
     createdAt: user.createdAt.toISOString(),
   };
 }

@@ -1,3 +1,4 @@
+import { OptionalProps } from "@mikro-orm/core";
 import {
   Entity,
   PrimaryKey,
@@ -13,6 +14,8 @@ import { MusicalEntity } from "../musical-entity/musical-entity.entity.js";
   properties: ["user", "musicalEntity"],
 })
 export class Favorite {
+  [OptionalProps]?: "favoritedAt";
+
   @PrimaryKey()
   id!: number;
 

@@ -1,13 +1,18 @@
+import { OptionalProps } from "@mikro-orm/core";
 import {
   Entity,
   ManyToOne,
   PrimaryKey,
   Property,
+  Unique,
 } from "@mikro-orm/decorators/legacy";
 import { User } from "../user/user.entity.js";
 
 @Entity()
+@Unique({ properties: ["follower", "followed"] })
 export class Follow {
+  [OptionalProps]?: "followedAt";
+
   @PrimaryKey()
   id!: number;
 

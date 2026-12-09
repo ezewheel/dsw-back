@@ -6,10 +6,12 @@ import {
 } from "../musical-entity/musical-entity.entity.js";
 import { Interaction } from "./interaction.entity.js";
 import { User } from "../user/user.entity.js";
+import { Follow } from "../follow/follow.entity.js";
+import { Favorite } from "../favorite/favorite.entity.js";
 import * as deezer from "../deezer/deezer.client.js";
 import {
-  toEntitySummary,
-  toUnavailableEntitySummary,
+  findOrCreateEntity,
+  getEntitySummary,
 } from "../musical-entity/musical-entity.service.js";
 import type { EntitySummary } from "../musical-entity/musical-entity.types.js";
 import { HttpError } from "../shared/errors.js";
@@ -155,20 +157,7 @@ export async function saveReview(input: {
   const em = orm.em;
   const { user } = input;
 
-  let entity = await em.findOne(MusicalEntity, {
-    type: input.type,
-    deezerId: Number(input.id),
-  });
-
-  if (!entity) {
-    const deezerItem = await deezer.getEntity(input.type, input.id);
-    entity = em.create(MusicalEntity, {
-      type: input.type,
-      deezerId: Number(input.id),
-      artistDeezerId:
-        deezerItem.type === "artist" ? null : deezerItem.artist.id,
-    });
-  }
+  const entity = await findOrCreateEntity(input.type, input.id);
 
   const content = input.content?.trim() || null;
 
@@ -252,6 +241,29 @@ export function getUserInteractions(
   return findReviewsWithEntity({ user: input.userId }, input);
 }
 
+export async function getFeed(
+  input: PageInput & { user: User },
+): Promise<Page<ReviewWithEntity>> {
+  const { user } = input;
+  const follows = await orm.em.find(Follow, { follower: user });
+  const favorites = await orm.em.find(Favorite, { user });
+
+  return findReviewsWithEntity(
+    {
+      user: { $ne: user },
+      $or: [
+        { user: { $in: follows.map(({ followed }) => followed) } },
+        {
+          musicalEntity: {
+            $in: favorites.map(({ musicalEntity }) => musicalEntity),
+          },
+        },
+      ],
+    },
+    input,
+  );
+}
+
 async function findReviewsWithEntity(
   where: FilterQuery<Interaction>,
   { page, pageSize }: PageInput,
@@ -268,10 +280,7 @@ async function findReviewsWithEntity(
     const cached = summaries.get(entity.id);
     if (cached) return cached;
 
-    const summary = deezer.getEntity(entity.type, entity.deezerId).then(
-      (item) => toEntitySummary(item, entity),
-      () => toUnavailableEntitySummary(entity),
-    );
+    const summary = getEntitySummary(entity);
     summaries.set(entity.id, summary);
     return summary;
   };
