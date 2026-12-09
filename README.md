@@ -17,6 +17,10 @@
 - [frontend app](https://github.com/ezewheel/dsw-front/pulls?q=is%3Apr)
 - [backend app](https://github.com/ezewheel/dsw-back/pulls?q=is%3Apr)
 
+### Documentación
+
+- [Instalación, deploy y documentación del proyecto](docs/README.md)
+
 ## Tecnologías
 
 - **Backend:** Node.js, TypeScript, Express, MikroORM, MySQL, JWT, bcrypt y class-validator.
