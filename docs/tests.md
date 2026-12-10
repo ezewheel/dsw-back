@@ -17,6 +17,7 @@ No hace falta levantar el back ni tener un `.env`: la configuración está en `.
 | Archivo | Tipo | Qué prueba |
 |---|---|---|
 | `src/deezer/deezer.client.test.ts` | Unitario | El cliente de Deezer: junta todas las páginas de un álbum y traduce los errores. |
+| `src/interaction/interaction.dto.test.ts` | Unitario | La validación de una reseña: puntajes de 0,5 a 5, de a media estrella, y texto de hasta 1000 caracteres. |
 | `src/interaction/interaction.integration.test.ts` | Integración | El CUU de puntuar y reseñar, con pedidos HTTP a la API y una base MySQL real: alta, edición, promedio y pedidos rechazados. |
 
 El test de integración crea una base temporal, `dsw_test`, y la borra al terminar. La base de desarrollo no se toca.
