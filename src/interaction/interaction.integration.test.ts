@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import type { Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { after, before, describe, mock, test } from "node:test";
+import app from "../app.js";
+import { orm } from "../shared/db/orm.js";
+
+const TEST_DATABASE = "dsw_test";
+
+if (orm.config.get("dbName") !== TEST_DATABASE) {
+  throw new Error(`Los tests solo pueden usar la base ${TEST_DATABASE}`);
+}
+
+const realFetch = globalThis.fetch;
+let server: Server;
+
+function mockDeezer() {
+  mock.method(globalThis, "fetch", async (url: string) => {
+    const id = Number(url.split("/").at(-1));
+    return Response.json({
+      id,
+      type: "track",
+      title: "One More Time",
+      duration: 320,
+      artist: { id: 27, name: "Daft Punk" },
+      album: { id: 302127, title: "Discovery", cover_medium: "", cover_big: "" },
+    });
+  });
+}
+
+async function request(
+  method: string,
+  path: string,
+  { token, body }: { token?: string; body?: object } = {},
+) {
+  const { port } = server.address() as AddressInfo;
+  const response = await realFetch(`http://localhost:${port}${path}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    body: body && JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+async function registerUser(nickname: string): Promise<string> {
+  const response = await request("POST", "/auth/register", {
+    body: {
+      email: `${nickname}@example.com`,
+      password: "contraseña-de-prueba",
+      nickname,
+    },
+  });
+  assert.equal(response.status, 201);
+  return response.body.token;
+}
+
+describe("Puntuar y reseñar una canción", () => {
+  before(async () => {
+    mockDeezer();
+    await orm.schema.dropDatabase(TEST_DATABASE);
+    await orm.schema.ensureDatabase();
+    await orm.schema.create();
+    server = app.listen(0);
+  });
+
+  after(async () => {
+    server?.close();
+    await orm.schema.dropDatabase(TEST_DATABASE);
+    await orm.close();
+    mock.restoreAll();
+  });
+
+  test("guarda la reseña y la muestra en la ficha de la canción", async () => {
+    const token = await registerUser("ana");
+
+    const created = await request("POST", "/interaction/track/1/reviews", {
+      token,
+      body: { value: 4.5, content: "Un clásico" },
+    });
+    assert.equal(created.status, 201);
+
+    const reviews = await request("GET", "/interaction/track/1/reviews");
+    assert.equal(reviews.status, 200);
+    assert.equal(reviews.body.total, 1);
+    assert.equal(reviews.body.items[0].user.nickname, "ana");
+    assert.equal(reviews.body.items[0].value, 4.5);
+    assert.equal(reviews.body.items[0].content, "Un clásico");
+  });
+
+  test("calcula el promedio con las reseñas de todos los usuarios", async () => {
+    const firstToken = await registerUser("beto");
+    const secondToken = await registerUser("carla");
+
+    await request("POST", "/interaction/track/2/reviews", {
+      token: firstToken,
+      body: { value: 5 },
+    });
+    await request("POST", "/interaction/track/2/reviews", {
+      token: secondToken,
+      body: { value: 2 },
+    });
+
+    const track = await request("GET", "/musical-entity/track/2");
+    assert.equal(track.body.averageRating, 3.5);
+    assert.equal(track.body.ratingsCount, 2);
+  });
+
+  test("edita la reseña si el usuario ya había reseñado la canción", async () => {
+    const token = await registerUser("dani");
+
+    await request("POST", "/interaction/track/3/reviews", {
+      token,
+      body: { value: 2 },
+    });
+    const edited = await request("POST", "/interaction/track/3/reviews", {
+      token,
+      body: { value: 4 },
+    });
+    assert.equal(edited.status, 200);
+
+    const reviews = await request("GET", "/interaction/track/3/reviews");
+    assert.equal(reviews.body.total, 1);
+    assert.equal(reviews.body.items[0].value, 4);
+  });
+
+  test("rechaza la reseña sin sesión o con un puntaje inválido", async () => {
+    const token = await registerUser("eva");
+
+    const withoutSession = await request(
+      "POST",
+      "/interaction/track/4/reviews",
+      { body: { value: 4 } },
+    );
+    assert.equal(withoutSession.status, 401);
+
+    const invalidRating = await request(
+      "POST",
+      "/interaction/track/4/reviews",
+      { token, body: { value: 4.7 } },
+    );
+    assert.equal(invalidRating.status, 400);
+
+    const reviews = await request("GET", "/interaction/track/4/reviews");
+    assert.equal(reviews.body.total, 0);
+  });
+});
