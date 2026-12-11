@@ -11,6 +11,11 @@ export type EntityReview = {
 
 export type ReviewWithEntity = EntityReview & { entity: EntitySummary };
 
+export type DeletedReview = ReviewWithEntity & {
+  deletedAt: string;
+  deletedBy: UserSummary;
+};
+
 export type Page<T> = {
   items: T[];
   total: number;
