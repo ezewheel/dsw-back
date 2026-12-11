@@ -1,4 +1,4 @@
-import type { FilterQuery } from "@mikro-orm/core";
+import { raw, type FilterQuery } from "@mikro-orm/core";
 import { orm } from "../shared/db/orm.js";
 import {
   MusicalEntity,
@@ -16,6 +16,7 @@ import {
 import type { EntitySummary } from "../musical-entity/musical-entity.types.js";
 import { HttpError } from "../shared/errors.js";
 import type {
+  DeletedReview,
   EntityReview,
   Page,
   ReviewedSong,
@@ -275,6 +276,50 @@ async function findReviewsWithEntity(
     offset: (page - 1) * pageSize,
   });
 
+  return {
+    items: await toReviewsWithEntity(interactions),
+    total,
+    totalPages: Math.ceil(total / pageSize),
+  };
+}
+
+export async function getDeletedReviews({
+  page,
+  pageSize,
+}: PageInput): Promise<Page<DeletedReview>> {
+  const deletedByAnotherUser = raw(
+    (alias) => `${alias}.deleted_by_id <> ${alias}.user_id`,
+  );
+
+  const [interactions, total] = await orm.em.findAndCount(
+    Interaction,
+    { [deletedByAnotherUser]: [] },
+    {
+      filters: { notDeleted: false },
+      populate: ["user", "musicalEntity", "deletedBy"],
+      orderBy: { deletedAt: "DESC", id: "DESC" },
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    },
+  );
+
+  const reviews = await toReviewsWithEntity(interactions);
+  const items = interactions.map(({ deletedAt, deletedBy }, index) => ({
+    ...reviews[index],
+    deletedAt: deletedAt!.toISOString(),
+    deletedBy: { id: deletedBy!.id, nickname: deletedBy!.nickname },
+  }));
+
+  return {
+    items,
+    total,
+    totalPages: Math.ceil(total / pageSize),
+  };
+}
+
+function toReviewsWithEntity(
+  interactions: Interaction[],
+): Promise<ReviewWithEntity[]> {
   const summaries = new Map<number, Promise<EntitySummary>>();
   const summarize = (entity: MusicalEntity) => {
     const cached = summaries.get(entity.id);
@@ -285,18 +330,12 @@ async function findReviewsWithEntity(
     return summary;
   };
 
-  const items = await Promise.all(
+  return Promise.all(
     interactions.map(async (interaction) => ({
       ...toEntityReview(interaction),
       entity: await summarize(interaction.musicalEntity),
     })),
   );
-
-  return {
-    items,
-    total,
-    totalPages: Math.ceil(total / pageSize),
-  };
 }
 
 export async function getLatestReviewedSongs(
