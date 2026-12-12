@@ -6,7 +6,10 @@ export const MUSICAL_ENTITY_TYPES = ["track", "album", "artist"] as const;
 export type MusicalEntityType = (typeof MUSICAL_ENTITY_TYPES)[number];
 
 @Entity()
-@Unique({ properties: ["type", "deezerId"] })
+@Unique({
+  name: "musical_entity_type_deezer_id_unique",
+  properties: ["type", "deezerId"],
+})
 export class MusicalEntity {
   [OptionalProps]?: "artistDeezerId" | "ratingsCount" | "averageRating";
 

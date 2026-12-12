@@ -11,6 +11,7 @@ import { MusicalEntity } from "../musical-entity/musical-entity.entity.js";
 
 @Entity()
 @Unique({
+  name: "favorite_user_id_musical_entity_id_unique",
   properties: ["user", "musicalEntity"],
 })
 export class Favorite {

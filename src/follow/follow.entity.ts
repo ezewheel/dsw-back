@@ -9,7 +9,10 @@ import {
 import { User } from "../user/user.entity.js";
 
 @Entity()
-@Unique({ properties: ["follower", "followed"] })
+@Unique({
+  name: "follow_follower_id_followed_id_unique",
+  properties: ["follower", "followed"],
+})
 export class Follow {
   [OptionalProps]?: "followedAt";
 
