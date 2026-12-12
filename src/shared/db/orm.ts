@@ -14,7 +14,4 @@ export const orm = await MikroORM.init({
   highlighter: new SqlHighlighter(),
   debug: !config.isProduction,
   metadataProvider: ReflectMetadataProvider,
-  schemaGenerator: {
-    disableForeignKeys: true,
-  },
 });
