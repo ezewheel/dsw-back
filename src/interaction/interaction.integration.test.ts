@@ -42,7 +42,10 @@ async function request(
     },
     body: body && JSON.stringify(body),
   });
-  return { status: response.status, body: await response.json() };
+  return {
+    status: response.status,
+    body: response.status === 204 ? null : await response.json(),
+  };
 }
 
 async function registerUser(nickname: string): Promise<string> {
@@ -57,22 +60,22 @@ async function registerUser(nickname: string): Promise<string> {
   return response.body.token;
 }
 
+before(async () => {
+  mockDeezer();
+  await orm.schema.dropDatabase(TEST_DATABASE);
+  await orm.schema.ensureDatabase();
+  await orm.schema.create();
+  server = app.listen(0);
+});
+
+after(async () => {
+  server?.close();
+  await orm.schema.dropDatabase(TEST_DATABASE);
+  await orm.close();
+  mock.restoreAll();
+});
+
 describe("Puntuar y reseñar una canción", () => {
-  before(async () => {
-    mockDeezer();
-    await orm.schema.dropDatabase(TEST_DATABASE);
-    await orm.schema.ensureDatabase();
-    await orm.schema.create();
-    server = app.listen(0);
-  });
-
-  after(async () => {
-    server?.close();
-    await orm.schema.dropDatabase(TEST_DATABASE);
-    await orm.close();
-    mock.restoreAll();
-  });
-
   test("guarda la reseña y la muestra en la ficha de la canción", async () => {
     const token = await registerUser("ana");
 
@@ -145,5 +148,57 @@ describe("Puntuar y reseñar una canción", () => {
 
     const reviews = await request("GET", "/interaction/track/4/reviews");
     assert.equal(reviews.body.total, 0);
+  });
+});
+
+describe("Eliminar la cuenta", () => {
+  test("borra sus seguimientos, favoritos y reseñas", async () => {
+    const deletedToken = await registerUser("fede");
+    const remainingToken = await registerUser("gabi");
+    const deleted = await request("GET", "/user/me", { token: deletedToken });
+    const remaining = await request("GET", "/user/me", {
+      token: remainingToken,
+    });
+
+    await request("POST", `/follow/${remaining.body.id}`, {
+      token: deletedToken,
+    });
+    await request("POST", `/follow/${deleted.body.id}`, {
+      token: remainingToken,
+    });
+    await request("POST", "/favorite/track/5", { token: deletedToken });
+    await request("POST", "/interaction/track/5/reviews", {
+      token: deletedToken,
+      body: { value: 4 },
+    });
+    await request("POST", "/interaction/track/5/reviews", {
+      token: remainingToken,
+      body: { value: 2 },
+    });
+
+    const beforeDeletion = await request("GET", "/user/me", {
+      token: deletedToken,
+    });
+    assert.equal(beforeDeletion.body.followersCount, 1);
+    assert.equal(beforeDeletion.body.followingCount, 1);
+    assert.equal(beforeDeletion.body.favoritesCount, 1);
+    const trackBeforeDeletion = await request("GET", "/musical-entity/track/5");
+    assert.equal(trackBeforeDeletion.body.ratingsCount, 2);
+
+    const deletion = await request("DELETE", "/user/me", {
+      token: deletedToken,
+      body: { password: "contraseña-de-prueba" },
+    });
+    assert.equal(deletion.status, 204);
+
+    const profile = await request("GET", "/user/me", {
+      token: remainingToken,
+    });
+    assert.equal(profile.body.followersCount, 0);
+    assert.equal(profile.body.followingCount, 0);
+
+    const track = await request("GET", "/musical-entity/track/5");
+    assert.equal(track.body.ratingsCount, 1);
+    assert.equal(track.body.averageRating, 2);
   });
 });
