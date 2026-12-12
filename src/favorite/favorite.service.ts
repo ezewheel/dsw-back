@@ -1,5 +1,5 @@
 import { orm } from "../shared/db/orm.js";
-import { HttpError } from "../shared/errors.js";
+import { HttpError, violatesUniqueIndex } from "../shared/errors.js";
 import { User } from "../user/user.entity.js";
 import type {
   MusicalEntityType,
@@ -10,7 +10,7 @@ import {
 } from "../musical-entity/musical-entity.service.js";
 import type { EntitySummary } from "../musical-entity/musical-entity.types.js";
 import type { Page } from "../interaction/interaction.types.js";
-import { Favorite } from "./favorite.entity.js";
+import { Favorite, FAVORITE_UNIQUE_INDEX } from "./favorite.entity.js";
 
 export async function getUserFavorites(input: {
   userId: string;
@@ -73,7 +73,12 @@ export async function addFavorite(input: FavoriteInput): Promise<void> {
 
   const musicalEntity = await findOrCreateEntity(input.type, input.id);
   orm.em.create(Favorite, { user: input.user, musicalEntity });
-  await orm.em.flush();
+  try {
+    await orm.em.flush();
+  } catch (err) {
+    if (violatesUniqueIndex(err, FAVORITE_UNIQUE_INDEX)) return;
+    throw err;
+  }
   await refreshFavoritesCount(input.user);
 }
 

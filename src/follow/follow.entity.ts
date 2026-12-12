@@ -8,9 +8,11 @@ import {
 } from "@mikro-orm/decorators/legacy";
 import { User } from "../user/user.entity.js";
 
+export const FOLLOW_UNIQUE_INDEX = "follow_follower_id_followed_id_unique";
+
 @Entity()
 @Unique({
-  name: "follow_follower_id_followed_id_unique",
+  name: FOLLOW_UNIQUE_INDEX,
   properties: ["follower", "followed"],
 })
 export class Follow {

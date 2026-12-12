@@ -9,9 +9,12 @@ import {
 import { User } from "../user/user.entity.js";
 import { MusicalEntity } from "../musical-entity/musical-entity.entity.js";
 
+export const FAVORITE_UNIQUE_INDEX =
+  "favorite_user_id_musical_entity_id_unique";
+
 @Entity()
 @Unique({
-  name: "favorite_user_id_musical_entity_id_unique",
+  name: FAVORITE_UNIQUE_INDEX,
   properties: ["user", "musicalEntity"],
 })
 export class Favorite {

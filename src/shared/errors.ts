@@ -13,7 +13,7 @@ export class HttpError extends Error {
   }
 }
 
-function violatesUniqueIndex(err: unknown, index: string): boolean {
+export function violatesUniqueIndex(err: unknown, index: string): boolean {
   return (
     err instanceof UniqueConstraintViolationException &&
     (err.sqlMessage?.includes(`.${index}'`) ?? false)
