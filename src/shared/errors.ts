@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { UniqueConstraintViolationException } from "@mikro-orm/core";
+import { ACTIVE_REVIEW_UNIQUE_INDEX } from "../interaction/interaction.entity.js";
+import { MUSICAL_ENTITY_UNIQUE_INDEX } from "../musical-entity/musical-entity.entity.js";
 
 export class HttpError extends Error {
   constructor(
@@ -9,6 +11,23 @@ export class HttpError extends Error {
   ) {
     super(message);
   }
+}
+
+function violatesUniqueIndex(err: unknown, index: string): boolean {
+  return (
+    err instanceof UniqueConstraintViolationException &&
+    (err.sqlMessage?.includes(`.${index}'`) ?? false)
+  );
+}
+
+function uniqueViolationMessage(err: UniqueConstraintViolationException) {
+  if (violatesUniqueIndex(err, ACTIVE_REVIEW_UNIQUE_INDEX)) {
+    return "Ya publicaste una reseña de esto. Recargá la página para verla.";
+  }
+  if (violatesUniqueIndex(err, MUSICAL_ENTITY_UNIQUE_INDEX)) {
+    return "No se pudo guardar. Probá de nuevo.";
+  }
+  return "Ese valor ya está en uso";
 }
 
 export function errorHandler(
@@ -30,7 +49,7 @@ export function errorHandler(
   }
 
   if (err instanceof UniqueConstraintViolationException) {
-    return res.status(409).json({ message: "Ese valor ya está en uso" });
+    return res.status(409).json({ message: uniqueViolationMessage(err) });
   }
 
   console.error(err);

@@ -10,10 +10,12 @@ import {
 import { User } from "../user/user.entity.js";
 import { MusicalEntity } from "../musical-entity/musical-entity.entity.js";
 
+export const ACTIVE_REVIEW_UNIQUE_INDEX = "interaction_active_review_unique";
+
 @Entity()
 @Filter({ name: "notDeleted", cond: { deletedAt: null }, default: true })
 @Unique({
-  name: "interaction_active_review_unique",
+  name: ACTIVE_REVIEW_UNIQUE_INDEX,
   properties: ["user", "musicalEntity", "active"],
 })
 export class Interaction {
