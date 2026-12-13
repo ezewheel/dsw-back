@@ -172,7 +172,6 @@ export async function saveReview(input: {
   if (interaction) {
     interaction.value = input.value;
     interaction.content = content;
-    interaction.publishedAt = new Date();
   } else {
     interaction = em.create(Interaction, {
       user,
