@@ -5,7 +5,8 @@
   "scripts": {
     "build": "tsc",
     "start": "node --env-file-if-exists=.env dist/server.js",
-    "start:dev": "tsc-watch --noClear --onSuccess \"node --env-file-if-exists=.env dist/server.js\""
+    "start:dev": "tsc-watch --noClear --onSuccess \"node --env-file-if-exists=.env dist/server.js\"",
+    "test": "tsc && node --env-file=.env.test --test \"dist/**/*.test.js\""
   },
   "devEngines": {
     "packageManager": {

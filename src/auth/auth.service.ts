@@ -5,7 +5,7 @@ import jwt from "jsonwebtoken";
 import { config } from "../shared/config.js";
 import { HttpError } from "../shared/errors.js";
 
-const JWT_EXPIRES_IN = "7d";
+const JWT_EXPIRES_IN = "1d";
 const BCRYPT_ROUNDS = 10;
 
 export const accountSuspendedError = () =>

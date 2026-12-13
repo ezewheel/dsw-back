@@ -11,6 +11,7 @@ import {
   saveReview,
   getLatestReviews,
   getFeed,
+  getDeletedReviews,
   getLatestReviewedSongs,
   getOwnReview,
   deleteReview,
@@ -34,6 +35,13 @@ router.get(
   requireAuth,
   validateDTO(ReviewsPageQueryDTO, "query"),
   getFeed,
+);
+router.get(
+  "/reviews/deleted",
+  requireAuth,
+  requireModerator,
+  validateDTO(ReviewsPageQueryDTO, "query"),
+  getDeletedReviews,
 );
 router.delete(
   "/reviews/:reviewId",

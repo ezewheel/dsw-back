@@ -1,9 +1,9 @@
 import { orm } from "../shared/db/orm.js";
-import { HttpError } from "../shared/errors.js";
+import { HttpError, violatesUniqueIndex } from "../shared/errors.js";
 import { User } from "../user/user.entity.js";
 import type { UserSummary } from "../user/user.types.js";
 import type { Page } from "../interaction/interaction.types.js";
-import { Follow } from "./follow.entity.js";
+import { Follow, FOLLOW_UNIQUE_INDEX } from "./follow.entity.js";
 
 type FollowListInput = {
   id: string;
@@ -52,7 +52,12 @@ export async function followUser(input: FollowInput): Promise<void> {
   if (await orm.em.count(Follow, { follower, followed })) return;
 
   orm.em.create(Follow, { follower, followed });
-  await orm.em.flush();
+  try {
+    await orm.em.flush();
+  } catch (err) {
+    if (violatesUniqueIndex(err, FOLLOW_UNIQUE_INDEX)) return;
+    throw err;
+  }
   await refreshFollowStats(follower);
   await refreshFollowStats(followed);
 }
