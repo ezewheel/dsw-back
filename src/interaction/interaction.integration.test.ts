@@ -202,3 +202,58 @@ describe("Eliminar la cuenta", () => {
     assert.equal(track.body.averageRating, 2);
   });
 });
+
+describe("Pedidos simultáneos", () => {
+  const twiceAtOnce = (send: () => ReturnType<typeof request>) =>
+    Promise.all([send(), send()]);
+
+  test("dos reseñas a la vez del mismo usuario dejan una sola", async () => {
+    const firstReviewerToken = await registerUser("hugo");
+    const token = await registerUser("ines");
+    await request("POST", "/interaction/track/6/reviews", {
+      token: firstReviewerToken,
+      body: { value: 3 },
+    });
+
+    const responses = await twiceAtOnce(() =>
+      request("POST", "/interaction/track/6/reviews", {
+        token,
+        body: { value: 4 },
+      }),
+    );
+    assert.deepEqual(responses.map(({ status }) => status).sort(), [201, 409]);
+    const rejected = responses.find(({ status }) => status === 409);
+    assert.match(rejected?.body.message, /Ya publicaste una reseña/);
+
+    const reviews = await request("GET", "/interaction/track/6/reviews");
+    assert.equal(reviews.body.total, 2);
+  });
+
+  test("seguir a alguien dos veces a la vez lo sigue una sola vez", async () => {
+    const followerToken = await registerUser("juan");
+    const followedToken = await registerUser("kati");
+    const followed = await request("GET", "/user/me", { token: followedToken });
+
+    const responses = await twiceAtOnce(() =>
+      request("POST", `/follow/${followed.body.id}`, { token: followerToken }),
+    );
+    assert.deepEqual(responses.map(({ status }) => status), [204, 204]);
+
+    const profile = await request("GET", "/user/me", { token: followedToken });
+    assert.equal(profile.body.followersCount, 1);
+  });
+
+  test("marcar un favorito dos veces a la vez lo guarda una sola vez", async () => {
+    const firstFanToken = await registerUser("lara");
+    const token = await registerUser("mati");
+    await request("POST", "/favorite/track/7", { token: firstFanToken });
+
+    const responses = await twiceAtOnce(() =>
+      request("POST", "/favorite/track/7", { token }),
+    );
+    assert.deepEqual(responses.map(({ status }) => status), [204, 204]);
+
+    const profile = await request("GET", "/user/me", { token });
+    assert.equal(profile.body.favoritesCount, 1);
+  });
+});
