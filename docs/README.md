@@ -11,3 +11,4 @@ Plataforma para puntuar y reseñar canciones, álbumes y artistas. La propuesta,
 
 - [Instalación en local](instalacion.md)
 - [Tests](tests.md)
+- Documentación de la API, con Swagger: http://localhost:3000/api, con el back corriendo en local. No se sirve en producción. La definición está en [`openapi.json`](openapi.json).
