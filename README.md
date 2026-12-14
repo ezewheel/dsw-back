@@ -21,6 +21,8 @@
 
 - [Instalación, deploy y documentación del proyecto](docs/README.md)
 
+`.env.test` y las credenciales `admin/admin` de `docker-compose.yml`, en el repositorio de back, son solo para desarrollo y tests locales: no se usan en ningún despliegue.
+
 ## Tecnologías
 
 - **Backend:** Node.js, TypeScript, Express, MikroORM, MySQL, JWT, bcrypt y class-validator.

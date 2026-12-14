@@ -1,6 +1,8 @@
 import "reflect-metadata";
+import { readFileSync } from "node:fs";
 import express from "express";
 import cors from "cors";
+import swaggerUi from "swagger-ui-express";
 import { orm } from "./shared/db/orm.js";
 import { config } from "./shared/config.js";
 import { errorHandler } from "./shared/errors.js";
@@ -27,6 +29,13 @@ app.use("/interaction", interactionRouter);
 app.use("/user", userRouter);
 app.use("/follow", followRouter);
 app.use("/favorite", favoriteRouter);
+
+if (!config.isProduction) {
+  const apiDocs = JSON.parse(
+    readFileSync(new URL("../docs/openapi.json", import.meta.url), "utf8"),
+  );
+  app.use("/api", swaggerUi.serve, swaggerUi.setup(apiDocs));
+}
 
 app.use(errorHandler);
 

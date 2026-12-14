@@ -1,0 +1,2956 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "BeatGround API",
+    "version": "1.0.0",
+    "description": "API de BeatGround, para puntuar y reseñar canciones, álbumes y artistas. Los datos musicales vienen de Deezer: el `id` de las rutas de contenido es el de Deezer.\n\nCada ruta dice su nivel de acceso: público, con sesión o moderador. Las que piden sesión llevan el token de `POST /auth/login` o `POST /auth/register` en el header `Authorization: Bearer <token>`: se carga con el botón **Authorize**. Una cuenta suspendida recibe 403 con el código `ACCOUNT_SUSPENDED` en todas ellas.\n\nLos campos que una ruta no acepta dan 400. Cualquier error no previsto da 500 con `{ \"message\": \"Error interno del servidor\" }`."
+  },
+  "tags": [
+    {
+      "name": "Autenticación"
+    },
+    {
+      "name": "Contenido musical",
+      "description": "Búsqueda y fichas, con datos de Deezer."
+    },
+    {
+      "name": "Reseñas"
+    },
+    {
+      "name": "Usuarios"
+    },
+    {
+      "name": "Seguimientos"
+    },
+    {
+      "name": "Favoritos"
+    }
+  ],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Registrarse",
+        "operationId": "register",
+        "description": "**Acceso:** público.\n\nCrea la cuenta y devuelve un token, igual que el login. El email se guarda sin espacios y en minúsculas, y el nickname, sin espacios en los extremos.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cuenta creada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidBody"
+          },
+          "409": {
+            "description": "El email o el nickname ya están en uso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "email": {
+                    "summary": "Email repetido",
+                    "value": {
+                      "message": "El email ya está registrado"
+                    }
+                  },
+                  "nickname": {
+                    "summary": "Nickname repetido, sin distinguir mayúsculas",
+                    "value": {
+                      "message": "El nickname ya está en uso",
+                      "code": "NICKNAME_TAKEN"
+                    }
+                  },
+                  "simultaneous": {
+                    "summary": "Otro pedido registró el mismo email o nickname al mismo tiempo",
+                    "value": {
+                      "message": "Ese valor ya está en uso"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Iniciar sesión",
+        "operationId": "login",
+        "description": "**Acceso:** público.\n\nDevuelve un token que vence en 1 día.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión iniciada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidBody"
+          },
+          "401": {
+            "description": "El email no existe o la contraseña no coincide: la respuesta es la misma en los dos casos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Email o contraseña incorrectos"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Usuario de la sesión",
+        "operationId": "getSessionUser",
+        "description": "**Acceso:** con sesión.\n\nSirve para recuperar la sesión con un token guardado.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El usuario del token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      }
+    },
+    "/musical-entity/top-rated": {
+      "get": {
+        "tags": [
+          "Contenido musical"
+        ],
+        "summary": "Mejor valorados",
+        "operationId": "getTopRated",
+        "description": "**Acceso:** público.\n\nHasta 5 artistas, 5 álbumes y 5 canciones, ordenados por promedio y después por cantidad de reseñas. Lo que Deezer ya no devuelve queda afuera.",
+        "responses": {
+          "200": {
+            "description": "Los mejor valorados de cada tipo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopRated"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/musical-entity/search": {
+      "get": {
+        "tags": [
+          "Contenido musical"
+        ],
+        "summary": "Buscar en Deezer",
+        "operationId": "searchMusic",
+        "description": "**Acceso:** público.\n\nBusca canciones, álbumes o artistas en Deezer y les suma el puntaje de BeatGround. Los artistas de cada página se ordenan por cantidad de fans.",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "description": "Texto a buscar.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MusicalEntityType"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SearchLimit"
+          },
+          {
+            "$ref": "#/components/parameters/SearchIndex"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de resultados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicalSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "502": {
+            "$ref": "#/components/responses/DeezerError"
+          }
+        }
+      }
+    },
+    "/musical-entity/artist/{id}": {
+      "get": {
+        "tags": [
+          "Contenido musical"
+        ],
+        "summary": "Ficha de un artista",
+        "operationId": "getArtistDetail",
+        "description": "**Acceso:** público.\n\nDatos de Deezer con el puntaje de BeatGround. Incluye sus 5 canciones mejor valoradas en BeatGround y toda su discografía.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La ficha.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "404": {
+            "description": "No existe en Deezer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "No se encontró el contenido solicitado"
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/DeezerError"
+          }
+        }
+      }
+    },
+    "/musical-entity/album/{id}": {
+      "get": {
+        "tags": [
+          "Contenido musical"
+        ],
+        "summary": "Ficha de un álbum",
+        "operationId": "getAlbumDetail",
+        "description": "**Acceso:** público.\n\nDatos de Deezer con el puntaje de BeatGround. Incluye todas sus canciones.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La ficha.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "404": {
+            "description": "No existe en Deezer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "No se encontró el contenido solicitado"
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/DeezerError"
+          }
+        }
+      }
+    },
+    "/musical-entity/track/{id}": {
+      "get": {
+        "tags": [
+          "Contenido musical"
+        ],
+        "summary": "Ficha de una canción",
+        "operationId": "getTrackDetail",
+        "description": "**Acceso:** público.\n\nDatos de Deezer con el puntaje de BeatGround.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La ficha.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "404": {
+            "description": "No existe en Deezer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "No se encontró el contenido solicitado"
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/DeezerError"
+          }
+        }
+      }
+    },
+    "/interaction/reviews/latest": {
+      "get": {
+        "tags": [
+          "Reseñas"
+        ],
+        "summary": "Últimas reseñas",
+        "operationId": "getLatestReviews",
+        "description": "**Acceso:** público.\n\nTodas las reseñas activas, de la más nueva a la más vieja.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de reseñas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewWithEntityPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          }
+        }
+      }
+    },
+    "/interaction/feed": {
+      "get": {
+        "tags": [
+          "Reseñas"
+        ],
+        "summary": "Feed",
+        "operationId": "getFeed",
+        "description": "**Acceso:** con sesión.\n\nLas reseñas de los usuarios que sigue y las de sus favoritos, sin las propias, de la más nueva a la más vieja.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de reseñas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewWithEntityPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      }
+    },
+    "/interaction/reviews/deleted": {
+      "get": {
+        "tags": [
+          "Reseñas"
+        ],
+        "summary": "Historial de moderación",
+        "operationId": "getDeletedReviews",
+        "description": "**Acceso:** moderador.\n\nLas reseñas que borró alguien que no es su autor, de la última borrada a la primera. Las que borró el propio autor no aparecen.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de reseñas borradas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedReviewPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModeratorOnly"
+          }
+        }
+      }
+    },
+    "/interaction/reviews/{reviewId}": {
+      "delete": {
+        "tags": [
+          "Reseñas"
+        ],
+        "summary": "Borrar una reseña ajena",
+        "operationId": "deleteReviewById",
+        "description": "**Acceso:** moderador.\n\nBorrado lógico: la reseña queda registrada con quién la borró y cuándo, y deja de contar en los promedios.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ReviewId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hecho. Sin cuerpo."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/ModeratorOnly"
+          },
+          "404": {
+            "description": "No existe o ya está borrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Reseña no encontrada"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/interaction/latest-reviewed-songs": {
+      "get": {
+        "tags": [
+          "Reseñas"
+        ],
+        "summary": "Últimas canciones reseñadas",
+        "operationId": "getLatestReviewedSongs",
+        "description": "**Acceso:** público.\n\nUna entrada por canción, ordenadas por su última reseña. Las que Deezer ya no devuelve quedan afuera.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Cantidad máxima de canciones.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Las canciones.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewedSong"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          }
+        }
+      }
+    },
+    "/interaction/{type}/{id}/reviews": {
+      "get": {
+        "tags": [
+          "Reseñas"
+        ],
+        "summary": "Reseñas de un contenido",
+        "operationId": "getEntityReviews",
+        "description": "**Acceso:** público.\n\nDe la más nueva a la más vieja. Si nadie lo reseñó, la página viene vacía.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EntityType"
+          },
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de reseñas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityReviewPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Reseñas"
+        ],
+        "summary": "Publicar o editar la reseña propia",
+        "operationId": "saveReview",
+        "description": "**Acceso:** con sesión.\n\nCada usuario tiene una sola reseña por contenido: si ya la tiene, la edita. Editar no cambia la fecha de publicación. La primera reseña de un contenido comprueba que exista en Deezer.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EntityType"
+          },
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReviewRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reseña editada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityReview"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Reseña publicada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityReview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidBody"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          },
+          "404": {
+            "description": "No existe en Deezer. Se comprueba solo la primera vez que alguien lo usa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "No se encontró el contenido solicitado"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Dos pedidos simultáneos chocaron.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "review": {
+                    "summary": "El mismo usuario publicó dos reseñas del mismo contenido al mismo tiempo",
+                    "value": {
+                      "message": "Ya publicaste una reseña de esto. Recargá la página para verla."
+                    }
+                  },
+                  "entity": {
+                    "summary": "Otro pedido guardó el mismo contenido al mismo tiempo",
+                    "value": {
+                      "message": "No se pudo guardar. Probá de nuevo."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/DeezerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Reseñas"
+        ],
+        "summary": "Borrar la reseña propia",
+        "operationId": "deleteOwnReview",
+        "description": "**Acceso:** con sesión.\n\nBorrado lógico. Después se puede volver a reseñar.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EntityType"
+          },
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hecho. Sin cuerpo."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          },
+          "404": {
+            "description": "No tiene una reseña de ese contenido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "No tenés una reseña para este contenido"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/interaction/{type}/{id}/reviews/own": {
+      "get": {
+        "tags": [
+          "Reseñas"
+        ],
+        "summary": "Reseña propia de un contenido",
+        "operationId": "getOwnReview",
+        "description": "**Acceso:** con sesión.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EntityType"
+          },
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La reseña, o `null` si no tiene.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/EntityReview"
+                    }
+                  ],
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      }
+    },
+    "/user/me": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Perfil propio",
+        "operationId": "getProfile",
+        "description": "**Acceso:** con sesión.\n\nIncluye el email, que no aparece en el perfil público.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El perfil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Cambiar el nickname",
+        "operationId": "updateProfile",
+        "description": "**Acceso:** con sesión.\n\nSe puede cambiar solo las mayúsculas del nickname propio. El email no se puede cambiar.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El perfil actualizado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidBody"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          },
+          "409": {
+            "description": "El nickname ya está en uso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "nickname": {
+                    "summary": "Nickname de otro usuario, sin distinguir mayúsculas",
+                    "value": {
+                      "message": "El nickname ya está en uso",
+                      "code": "NICKNAME_TAKEN"
+                    }
+                  },
+                  "simultaneous": {
+                    "summary": "Otro pedido tomó el mismo nickname al mismo tiempo",
+                    "value": {
+                      "message": "Ese valor ya está en uso"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Eliminar la cuenta",
+        "operationId": "deleteAccount",
+        "description": "**Acceso:** con sesión.\n\nPide la contraseña. Borra físicamente al usuario, sus reseñas, sus seguimientos en los dos sentidos y sus favoritos, y recalcula los promedios y contadores afectados.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hecho. Sin cuerpo."
+          },
+          "400": {
+            "description": "Datos inválidos, cuerpo que no es JSON o contraseña incorrecta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                },
+                "example": {
+                  "message": "La contraseña es incorrecta"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      }
+    },
+    "/user/me/password": {
+      "put": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Cambiar la contraseña",
+        "operationId": "changePassword",
+        "description": "**Acceso:** con sesión.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hecho. Sin cuerpo."
+          },
+          "400": {
+            "description": "Datos inválidos, cuerpo que no es JSON o contraseña actual incorrecta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                },
+                "example": {
+                  "message": "La contraseña actual es incorrecta"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      }
+    },
+    "/user/me/interactions": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Reseñas propias",
+        "operationId": "getOwnReviews",
+        "description": "**Acceso:** con sesión.\n\nDe la más nueva a la más vieja.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de reseñas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewWithEntityPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      }
+    },
+    "/user/search": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Buscar usuarios",
+        "operationId": "searchUsers",
+        "description": "**Acceso:** público.\n\nPor parte del nickname, en orden alfabético y sin los usuarios suspendidos.",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "description": "Parte del nickname.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SearchLimit"
+          },
+          {
+            "$ref": "#/components/parameters/SearchIndex"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de usuarios.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          }
+        }
+      }
+    },
+    "/user/{id}": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Perfil público",
+        "operationId": "getUser",
+        "description": "**Acceso:** público.\n\nSin el email.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "El perfil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "404": {
+            "description": "El usuario no existe o está suspendido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Usuario no encontrado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/{id}/reviews": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Reseñas de un usuario",
+        "operationId": "getUserReviews",
+        "description": "**Acceso:** público.\n\nDe la más nueva a la más vieja.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de reseñas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewWithEntityPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "404": {
+            "description": "El usuario no existe o está suspendido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Usuario no encontrado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/{id}/ban": {
+      "post": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Suspender a un usuario",
+        "operationId": "banUser",
+        "description": "**Acceso:** moderador.\n\nIrreversible desde la aplicación. Borra lógicamente sus reseñas y físicamente sus seguimientos.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hecho. Sin cuerpo."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "description": "No es moderador, su cuenta está suspendida o el usuario a suspender es moderador.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "notModerator": {
+                    "summary": "No es moderador",
+                    "value": {
+                      "message": "Solo un moderador puede hacer esto"
+                    }
+                  },
+                  "suspended": {
+                    "summary": "Su cuenta está suspendida",
+                    "value": {
+                      "message": "Tu cuenta fue suspendida",
+                      "code": "ACCOUNT_SUSPENDED"
+                    }
+                  },
+                  "targetModerator": {
+                    "summary": "El usuario a suspender es moderador",
+                    "value": {
+                      "message": "No se puede banear a un moderador"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El usuario no existe.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Usuario no encontrado"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya estaba suspendido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "El usuario ya está baneado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow/{id}/followers": {
+      "get": {
+        "tags": [
+          "Seguimientos"
+        ],
+        "summary": "Seguidores de un usuario",
+        "operationId": "getFollowers",
+        "description": "**Acceso:** público.\n\nDel seguimiento más nuevo al más viejo.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de usuarios.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummaryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "404": {
+            "description": "El usuario no existe o está suspendido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Usuario no encontrado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow/{id}/following": {
+      "get": {
+        "tags": [
+          "Seguimientos"
+        ],
+        "summary": "Usuarios que sigue un usuario",
+        "operationId": "getFollowing",
+        "description": "**Acceso:** público.\n\nDel seguimiento más nuevo al más viejo.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de usuarios.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserSummaryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "404": {
+            "description": "El usuario no existe o está suspendido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Usuario no encontrado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow/{id}": {
+      "get": {
+        "tags": [
+          "Seguimientos"
+        ],
+        "summary": "¿Lo sigo?",
+        "operationId": "isFollowing",
+        "description": "**Acceso:** con sesión.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Si el usuario de la sesión lo sigue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IsFollowing"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Seguimientos"
+        ],
+        "summary": "Seguir",
+        "operationId": "followUser",
+        "description": "**Acceso:** con sesión.\n\nSi ya lo sigue, no cambia nada y responde igual.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hecho. Sin cuerpo."
+          },
+          "400": {
+            "description": "Id inválido, o el usuario intenta seguirse a sí mismo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  ]
+                },
+                "example": {
+                  "message": "No podés seguirte a vos mismo"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          },
+          "404": {
+            "description": "El usuario no existe o está suspendido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Usuario no encontrado"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Seguimientos"
+        ],
+        "summary": "Dejar de seguir",
+        "operationId": "unfollowUser",
+        "description": "**Acceso:** con sesión.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hecho. Sin cuerpo."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          },
+          "404": {
+            "description": "No lo sigue.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "No seguís a este usuario"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favorite/user/{id}": {
+      "get": {
+        "tags": [
+          "Favoritos"
+        ],
+        "summary": "Favoritos de un usuario",
+        "operationId": "getUserFavorites",
+        "description": "**Acceso:** público.\n\nDe un tipo por vez, del más nuevo al más viejo.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/UserId"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MusicalEntityType"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Una página de favoritos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitySummaryPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "404": {
+            "description": "El usuario no existe o está suspendido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Usuario no encontrado"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/favorite/{type}/{id}": {
+      "get": {
+        "tags": [
+          "Favoritos"
+        ],
+        "summary": "¿Es favorito?",
+        "operationId": "isFavorite",
+        "description": "**Acceso:** con sesión.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EntityType"
+          },
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Si está en los favoritos del usuario de la sesión.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IsFavorite"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Favoritos"
+        ],
+        "summary": "Marcar como favorito",
+        "operationId": "addFavorite",
+        "description": "**Acceso:** con sesión.\n\nSi ya es favorito, no cambia nada y responde igual. Si nadie lo usó todavía, comprueba que exista en Deezer.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EntityType"
+          },
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hecho. Sin cuerpo."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          },
+          "404": {
+            "description": "No existe en Deezer. Se comprueba solo la primera vez que alguien lo usa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "No se encontró el contenido solicitado"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Otro pedido guardó el mismo contenido al mismo tiempo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "No se pudo guardar. Probá de nuevo."
+                }
+              }
+            }
+          },
+          "502": {
+            "$ref": "#/components/responses/DeezerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Favoritos"
+        ],
+        "summary": "Quitar de favoritos",
+        "operationId": "removeFavorite",
+        "description": "**Acceso:** con sesión.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/EntityType"
+          },
+          {
+            "$ref": "#/components/parameters/DeezerId"
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Hecho. Sin cuerpo."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidData"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Suspended"
+          },
+          "404": {
+            "description": "No es favorito.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "message": "Este contenido no está en tus favoritos"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "parameters": {
+      "EntityType": {
+        "name": "type",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/MusicalEntityType"
+        }
+      },
+      "DeezerId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Id de Deezer.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d+$",
+          "example": "3135556"
+        }
+      },
+      "UserId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Id del usuario.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d+$",
+          "example": "1"
+        }
+      },
+      "ReviewId": {
+        "name": "reviewId",
+        "in": "path",
+        "required": true,
+        "description": "Id de la reseña.",
+        "schema": {
+          "type": "string",
+          "pattern": "^\\d+$"
+        }
+      },
+      "Page": {
+        "name": "page",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        }
+      },
+      "PageSize": {
+        "name": "pageSize",
+        "in": "query",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 10
+        }
+      },
+      "SearchLimit": {
+        "name": "limit",
+        "in": "query",
+        "description": "Cantidad máxima de resultados.",
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "default": 25
+        }
+      },
+      "SearchIndex": {
+        "name": "index",
+        "in": "query",
+        "description": "Cuántos resultados saltear.",
+        "schema": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
+      }
+    },
+    "responses": {
+      "InvalidData": {
+        "description": "Datos inválidos.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationError"
+            }
+          }
+        }
+      },
+      "InvalidBody": {
+        "description": "Datos inválidos, o el cuerpo no es un JSON válido.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ValidationError"
+                },
+                {
+                  "$ref": "#/components/schemas/Error"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Unauthenticated": {
+        "description": "Falta el token, o es inválido o venció.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Token inválido o expirado"
+            }
+          }
+        }
+      },
+      "Suspended": {
+        "description": "La cuenta está suspendida.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Tu cuenta fue suspendida",
+              "code": "ACCOUNT_SUSPENDED"
+            }
+          }
+        }
+      },
+      "ModeratorOnly": {
+        "description": "No es moderador, o su cuenta está suspendida.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Solo un moderador puede hacer esto"
+            }
+          }
+        }
+      },
+      "DeezerError": {
+        "description": "Deezer no respondió o respondió con un error.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Error al consultar a Deezer"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "ACCOUNT_SUSPENDED",
+              "NICKNAME_TAKEN"
+            ],
+            "description": "Solo en los errores que el front reconoce."
+          }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "description": "Un campo no cumple las reglas, o sobra uno que la ruta no acepta.",
+        "required": [
+          "message",
+          "errors"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Datos inválidos"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "property",
+                "messages"
+              ],
+              "properties": {
+                "property": {
+                  "type": "string",
+                  "example": "pageSize"
+                },
+                "messages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "example": [
+                    "El tamaño de página no puede superar 50"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "MusicalEntityType": {
+        "type": "string",
+        "enum": [
+          "track",
+          "album",
+          "artist"
+        ]
+      },
+      "UserRole": {
+        "type": "string",
+        "enum": [
+          "user",
+          "moderator"
+        ]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password",
+          "nickname"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "melomano@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 72,
+            "format": "password",
+            "example": "contrasenia123"
+          },
+          "nickname": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "description": "Se guarda sin espacios en los extremos.",
+            "example": "melomano"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "melomano@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "format": "password",
+            "example": "contrasenia123"
+          }
+        }
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "required": [
+          "nickname"
+        ],
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30,
+            "description": "Se guarda sin espacios en los extremos.",
+            "example": "melomano"
+          }
+        }
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "format": "password"
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 72,
+            "format": "password",
+            "example": "contrasenia123"
+          }
+        }
+      },
+      "DeleteAccountRequest": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "format": "password"
+          }
+        }
+      },
+      "CreateReviewRequest": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "type": "number",
+            "enum": [
+              0.5,
+              1,
+              1.5,
+              2,
+              2.5,
+              3,
+              3.5,
+              4,
+              4.5,
+              5
+            ],
+            "description": "De 0,5 a 5, de a media estrella.",
+            "example": 4.5
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Opcional. Vacío o con solo espacios se guarda como sin texto.",
+            "example": "Un clásico."
+          }
+        }
+      },
+      "AuthUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "nickname",
+          "role"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          }
+        }
+      },
+      "AuthResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "user"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "JWT para el header `Authorization: Bearer`. Vence en 1 día."
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUser"
+          }
+        }
+      },
+      "UserSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "nickname"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "nickname": {
+            "type": "string"
+          }
+        }
+      },
+      "UserDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "role",
+              "interactionsCount",
+              "followersCount",
+              "followingCount",
+              "favoritesCount",
+              "createdAt"
+            ],
+            "properties": {
+              "role": {
+                "$ref": "#/components/schemas/UserRole"
+              },
+              "interactionsCount": {
+                "type": "integer",
+                "description": "Reseñas activas."
+              },
+              "followersCount": {
+                "type": "integer"
+              },
+              "followingCount": {
+                "type": "integer"
+              },
+              "favoritesCount": {
+                "type": "integer"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "UserProfile": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "email",
+              "interactionsCount",
+              "followersCount",
+              "followingCount",
+              "favoritesCount",
+              "createdAt"
+            ],
+            "properties": {
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "interactionsCount": {
+                "type": "integer",
+                "description": "Reseñas activas."
+              },
+              "followersCount": {
+                "type": "integer"
+              },
+              "followingCount": {
+                "type": "integer"
+              },
+              "favoritesCount": {
+                "type": "integer"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        ]
+      },
+      "UserSearchResult": {
+        "type": "object",
+        "required": [
+          "results",
+          "total"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserSummary"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "UserSummaryPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "totalPages"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Cantidad total de elementos."
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "IsFollowing": {
+        "type": "object",
+        "required": [
+          "isFollowing"
+        ],
+        "properties": {
+          "isFollowing": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IsFavorite": {
+        "type": "object",
+        "required": [
+          "isFavorite"
+        ],
+        "properties": {
+          "isFavorite": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EntitySummary": {
+        "type": "object",
+        "description": "`title`, `cover` y `artist` vienen en `null` si el contenido ya no está disponible en Deezer.",
+        "required": [
+          "externalId",
+          "type",
+          "title",
+          "cover",
+          "artist",
+          "averageRating",
+          "ratingsCount"
+        ],
+        "properties": {
+          "externalId": {
+            "type": "string",
+            "description": "Id de Deezer.",
+            "example": "3135556"
+          },
+          "type": {
+            "$ref": "#/components/schemas/MusicalEntityType"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "cover": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true
+          },
+          "artist": {
+            "type": "string",
+            "nullable": true,
+            "description": "`null` en los artistas."
+          },
+          "averageRating": {
+            "type": "number",
+            "nullable": true,
+            "description": "Promedio de 0,5 a 5, o `null` si no tiene reseñas.",
+            "example": 4.25
+          },
+          "ratingsCount": {
+            "type": "integer"
+          }
+        }
+      },
+      "EntitySummaryPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "totalPages"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntitySummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Cantidad total de elementos."
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "MusicalSearchResult": {
+        "type": "object",
+        "required": [
+          "results",
+          "total"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntitySummary"
+            }
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "TopRated": {
+        "type": "object",
+        "required": [
+          "artists",
+          "albums",
+          "tracks"
+        ],
+        "properties": {
+          "artists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntitySummary"
+            }
+          },
+          "albums": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntitySummary"
+            }
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntitySummary"
+            }
+          }
+        }
+      },
+      "ArtistDetail": {
+        "type": "object",
+        "required": [
+          "externalId",
+          "name",
+          "cover",
+          "averageRating",
+          "ratingsCount",
+          "topTracks",
+          "albums"
+        ],
+        "properties": {
+          "externalId": {
+            "type": "string",
+            "description": "Id de Deezer.",
+            "example": "3135556"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string",
+            "format": "uri"
+          },
+          "averageRating": {
+            "type": "number",
+            "nullable": true,
+            "description": "Promedio de 0,5 a 5, o `null` si no tiene reseñas.",
+            "example": 4.25
+          },
+          "ratingsCount": {
+            "type": "integer"
+          },
+          "topTracks": {
+            "type": "array",
+            "description": "Sus 5 canciones mejor valoradas en BeatGround.",
+            "items": {
+              "type": "object",
+              "required": [
+                "externalId",
+                "title",
+                "album",
+                "averageRating"
+              ],
+              "properties": {
+                "externalId": {
+                  "type": "string",
+                  "description": "Id de Deezer.",
+                  "example": "3135556"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "album": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "title",
+                    "cover"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "description": "Id de Deezer."
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "cover": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                },
+                "averageRating": {
+                  "type": "number",
+                  "nullable": true,
+                  "description": "Promedio de 0,5 a 5, o `null` si no tiene reseñas.",
+                  "example": 4.25
+                }
+              }
+            }
+          },
+          "albums": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "externalId",
+                "title",
+                "cover",
+                "releaseDate",
+                "averageRating"
+              ],
+              "properties": {
+                "externalId": {
+                  "type": "string",
+                  "description": "Id de Deezer.",
+                  "example": "3135556"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "cover": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "releaseDate": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "averageRating": {
+                  "type": "number",
+                  "nullable": true,
+                  "description": "Promedio de 0,5 a 5, o `null` si no tiene reseñas.",
+                  "example": 4.25
+                }
+              }
+            }
+          }
+        }
+      },
+      "AlbumDetail": {
+        "type": "object",
+        "required": [
+          "externalId",
+          "title",
+          "cover",
+          "releaseDate",
+          "artist",
+          "averageRating",
+          "ratingsCount",
+          "duration",
+          "tracks"
+        ],
+        "properties": {
+          "externalId": {
+            "type": "string",
+            "description": "Id de Deezer.",
+            "example": "3135556"
+          },
+          "title": {
+            "type": "string"
+          },
+          "cover": {
+            "type": "string",
+            "format": "uri"
+          },
+          "releaseDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "artist": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "description": "Id de Deezer."
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "averageRating": {
+            "type": "number",
+            "nullable": true,
+            "description": "Promedio de 0,5 a 5, o `null` si no tiene reseñas.",
+            "example": 4.25
+          },
+          "ratingsCount": {
+            "type": "integer"
+          },
+          "duration": {
+            "type": "integer",
+            "description": "En segundos."
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "externalId",
+                "title",
+                "duration",
+                "averageRating"
+              ],
+              "properties": {
+                "externalId": {
+                  "type": "string",
+                  "description": "Id de Deezer.",
+                  "example": "3135556"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "duration": {
+                  "type": "integer",
+                  "description": "En segundos."
+                },
+                "averageRating": {
+                  "type": "number",
+                  "nullable": true,
+                  "description": "Promedio de 0,5 a 5, o `null` si no tiene reseñas.",
+                  "example": 4.25
+                }
+              }
+            }
+          }
+        }
+      },
+      "TrackDetail": {
+        "type": "object",
+        "required": [
+          "externalId",
+          "title",
+          "duration",
+          "artist",
+          "album",
+          "averageRating",
+          "ratingsCount"
+        ],
+        "properties": {
+          "externalId": {
+            "type": "string",
+            "description": "Id de Deezer.",
+            "example": "3135556"
+          },
+          "title": {
+            "type": "string"
+          },
+          "duration": {
+            "type": "integer",
+            "description": "En segundos."
+          },
+          "artist": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "description": "Id de Deezer."
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "album": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "cover"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "description": "Id de Deezer."
+              },
+              "title": {
+                "type": "string"
+              },
+              "cover": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          },
+          "averageRating": {
+            "type": "number",
+            "nullable": true,
+            "description": "Promedio de 0,5 a 5, o `null` si no tiene reseñas.",
+            "example": 4.25
+          },
+          "ratingsCount": {
+            "type": "integer"
+          }
+        }
+      },
+      "EntityReview": {
+        "type": "object",
+        "required": [
+          "id",
+          "user",
+          "value",
+          "content",
+          "publishedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserSummary"
+          },
+          "value": {
+            "type": "number",
+            "example": 4.5
+          },
+          "content": {
+            "type": "string",
+            "description": "Cadena vacía si la reseña no tiene texto."
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Fecha de la primera publicación: editar no la cambia."
+          }
+        }
+      },
+      "EntityReviewPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "totalPages"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntityReview"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Cantidad total de elementos."
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReviewWithEntity": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EntityReview"
+          },
+          {
+            "type": "object",
+            "required": [
+              "entity"
+            ],
+            "properties": {
+              "entity": {
+                "$ref": "#/components/schemas/EntitySummary"
+              }
+            }
+          }
+        ]
+      },
+      "ReviewWithEntityPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "totalPages"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewWithEntity"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Cantidad total de elementos."
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "DeletedReview": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ReviewWithEntity"
+          },
+          {
+            "type": "object",
+            "required": [
+              "deletedAt",
+              "deletedBy"
+            ],
+            "properties": {
+              "deletedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "deletedBy": {
+                "$ref": "#/components/schemas/UserSummary"
+              }
+            }
+          }
+        ]
+      },
+      "DeletedReviewPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "totalPages"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeletedReview"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "description": "Cantidad total de elementos."
+          },
+          "totalPages": {
+            "type": "integer"
+          }
+        }
+      },
+      "ReviewedSong": {
+        "type": "object",
+        "required": [
+          "externalId",
+          "title",
+          "artist",
+          "artistId",
+          "album",
+          "albumId",
+          "duration",
+          "cover",
+          "averageRating",
+          "ratingsCount"
+        ],
+        "properties": {
+          "externalId": {
+            "type": "string",
+            "description": "Id de Deezer.",
+            "example": "3135556"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "artistId": {
+            "type": "integer",
+            "description": "Id de Deezer."
+          },
+          "album": {
+            "type": "string"
+          },
+          "albumId": {
+            "type": "integer",
+            "description": "Id de Deezer."
+          },
+          "duration": {
+            "type": "integer",
+            "description": "En segundos."
+          },
+          "cover": {
+            "type": "string",
+            "format": "uri"
+          },
+          "averageRating": {
+            "type": "number",
+            "nullable": true,
+            "description": "Promedio de 0,5 a 5, o `null` si no tiene reseñas.",
+            "example": 4.25
+          },
+          "ratingsCount": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

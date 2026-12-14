@@ -9,7 +9,7 @@ Los pasos se probaron en WSL (Ubuntu sobre Windows) con bash. Donde los comandos
 | Herramienta | Versión | Instalación |
 |---|---|---|
 | Node.js | 24 | [nodejs.org](https://nodejs.org/) |
-| pnpm | 11 | `npm install -g pnpm` |
+| pnpm | 11 o posterior | `npm install -g pnpm` |
 | Docker con Compose | cualquiera reciente | [docs.docker.com](https://docs.docker.com/get-docker/) |
 
 La base es MySQL 8.4 (Percona Server) y corre en Docker.
